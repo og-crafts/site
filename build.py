@@ -226,9 +226,9 @@ def check(pages):
             if fg in t and bg in t and ratio(t[fg], t[bg]) < 4.5: problems.append(f"contrast {name}: {fg} on {bg} = {ratio(t[fg], t[bg]):.2f}")
     paths = set()
     for p in pages: paths.add(p)
-    files = {"/" + str(f.relative_to(DIST)) for f in DIST.rglob("*") if f.is_file()}
+    files = {"/" + f.relative_to(DIST).as_posix() for f in DIST.rglob("*") if f.is_file()}
     for f in DIST.rglob("*.html"):
-        h = f.read_text(); rel = "/" + str(f.relative_to(DIST))
+        h = f.read_text(); rel = "/" + f.relative_to(DIST).as_posix()
         if len(re.findall(r"<h1[ >]", h)) != 1: problems.append(f"{rel}: needs exactly one h1")
         for m in re.finditer(r"<img(?![^>]*\balt=)[^>]*>", h): problems.append(f"{rel}: img without alt")
         ids = re.findall(r'\bid="([^"]+)"', h)
