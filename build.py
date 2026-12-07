@@ -18,9 +18,9 @@ e = html.escape
 
 # Cookieless analytics for THIS site only (not the apps). Set the Cloudflare Web Analytics token in analytics.json to turn it on.
 _an = ROOT / "analytics.json"
-CF_TOKEN = json.loads(_an.read_text()).get("cloudflare_token", "").strip() if _an.exists() else ""
+CF_TOKEN = json.loads(_an.read_text(encoding='utf-8')).get("cloudflare_token", "").strip() if _an.exists() else ""
 
-APPS = json.loads((ROOT / "apps.json").read_text())["apps"]
+APPS = json.loads((ROOT / "apps.json").read_text(encoding="utf-8"))["apps"]
 STATUS = {"stable": "Stable", "beta": "Public beta", "soon": "Coming soon"}
 
 PRINCIPLES = [
@@ -77,6 +77,7 @@ def shell(path, title, desc, body, noindex=False):
     navs = "".join(f'<a href="{h}"{" aria-current=\"page\"" if h == path else ""}>{l}</a>' for h, l in NAV)
     crafts = "".join(f'<li><a href="/apps/{a["id"]}/">{e(a["name"])}</a></li>' for a in APPS)
     robots = '<meta name="robots" content="noindex">' if noindex else ""
+    brand = '<picture><source media="(prefers-color-scheme: light)" srcset="/assets/brand/ogcrafts-logo-light.svg"><img class="brand-logo" src="/assets/brand/ogcrafts-logo-dark.svg" alt="OGCrafts" width="174" height="37"></picture>'
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -85,16 +86,18 @@ def shell(path, title, desc, body, noindex=False):
 <meta name="theme-color" content="#121214">
 {robots}<link rel="canonical" href="{BASE}{path}">
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="/assets/favicon.ico">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="preload" href="/assets/fonts/nunito-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css">
 <meta property="og:image" content="{BASE}/assets/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta property="og:url" content="{BASE}{path}">
 </head><body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="site"><div class="wrap"><a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="32" height="32">OGCrafts</a><nav class="main" aria-label="Main">{navs}</nav></div></header>
+<header class="site"><div class="wrap"><a class="brand" href="/" aria-label="OGCrafts home">{brand}</a><nav class="main" aria-label="Main">{navs}</nav></div></header>
 <main id="main">{body}</main>
 <footer class="site"><div class="wrap"><div class="fcols">
-<div><a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="28" height="28">OGCrafts</a><p class="muted" style="margin-top:12px">Software crafts for your computer, browser and phone.</p></div>
+<div><a class="brand" href="/" aria-label="OGCrafts home">{brand}</a><p class="muted" style="margin-top:12px">Software crafts for your computer, browser and phone.</p></div>
 <div><h2>Crafts</h2><ul><li><a href="/apps/">All crafts</a></li>{crafts}</ul></div>
 <div><h2>Company</h2><ul><li><a href="/about/">About</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="mailto:{EMAIL}">{EMAIL}</a></li></ul></div>
 <div><h2>Elsewhere</h2><ul><li><a href="{ORG}">GitHub</a></li></ul></div></div>
@@ -194,8 +197,8 @@ def main():
     for path, (title, desc, body) in pages.items():
         out = DIST / path.strip("/") / "index.html" if path != "/" else DIST / "index.html"
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(shell(path, title, desc, body))
-    (DIST / "404.html").write_text(shell("/404.html", "Page not found | OGCrafts", "Page not found.", notfound(), noindex=True))
+        out.write_text(shell(path, title, desc, body), encoding="utf-8")
+    (DIST / "404.html").write_text(shell("/404.html", "Page not found | OGCrafts", "Page not found.", notfound(), noindex=True), encoding="utf-8")
     (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {BASE}/sitemap.xml\n")
     (DIST / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{BASE}{p}</loc><lastmod>{datetime.date.today().isoformat()}</lastmod></url>\n" for p in pages) + "</urlset>\n")
     (DIST / "CNAME").write_text(f"{DOMAIN}\n"); (DIST / ".nojekyll").write_text("")
@@ -216,7 +219,7 @@ def ratio(a, b):
 
 def check(pages):
     problems = []
-    css = (SRC / "site.css").read_text()
+    css = (SRC / "site.css").read_text(encoding="utf-8")
     blocks = re.findall(r":root\s*\{([^}]*)\}", css)
     pairs = [("ink", "bg"), ("ink", "surface"), ("ink", "sunken"), ("muted", "bg"), ("muted", "surface"), ("muted", "sunken"), ("link", "bg"), ("link", "surface"), ("link", "sunken"),
              ("link", "accent-soft"), ("on-accent", "accent"), ("good", "good-soft"), ("warn", "warn-soft"), ("ink", "accent-soft")]
@@ -226,9 +229,9 @@ def check(pages):
             if fg in t and bg in t and ratio(t[fg], t[bg]) < 4.5: problems.append(f"contrast {name}: {fg} on {bg} = {ratio(t[fg], t[bg]):.2f}")
     paths = set()
     for p in pages: paths.add(p)
-    files = {"/" + str(f.relative_to(DIST)) for f in DIST.rglob("*") if f.is_file()}
+    files = {"/" + f.relative_to(DIST).as_posix() for f in DIST.rglob("*") if f.is_file()}
     for f in DIST.rglob("*.html"):
-        h = f.read_text(); rel = "/" + str(f.relative_to(DIST))
+        h = f.read_text(encoding='utf-8'); rel = "/" + f.relative_to(DIST).as_posix()
         if len(re.findall(r"<h1[ >]", h)) != 1: problems.append(f"{rel}: needs exactly one h1")
         for m in re.finditer(r"<img(?![^>]*\balt=)[^>]*>", h): problems.append(f"{rel}: img without alt")
         ids = re.findall(r'\bid="([^"]+)"', h)
